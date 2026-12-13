@@ -14913,13 +14913,20 @@ import { psetterInteractionFeedback } from "./interaction-policy.js";
     // does, `m_{t}` is tokenized as `m_` + `t`, so the subscript can be replaced
     // by a placeholder and leak into the serialized answer (`m_psetterctx…`).
     let tokenPattern = /\\operatorname\{[A-Za-z][A-Za-z0-9_]*\}(?:_\{?[A-Za-z0-9]+\}?)?|\\[A-Za-z]+(?:_\{?[A-Za-z0-9]+\}?)?|[A-Za-z][A-Za-z0-9]*(?:_\{?[A-Za-z0-9]+\}?)?/g;
-    let source = e.replace(tokenPattern, (a) => {
+    // MathQuill expands theta even inside hatthetaprime. The space after
+    // the command separates it from "prime" in LaTeX, not in the alias.
+    let normalized = e.replace(/hat\\theta(?![A-Za-z])\s*/g, "hattheta");
+    let source = normalized.replace(tokenPattern, (a) => {
       let l = a
         .replace(/^\\operatorname\{([^{}]+)\}/, "$1")
         .replace(/^\\([A-Za-z]+)/, "$1")
         .replace(/_\{([^{}]+)\}/, "_$1");
       if (r.has(l)) return placeholderFor(l);
       if (a.startsWith("\\")) return a;
+      // Protect each occurrence before parsing so adjacent factors work
+      // without merging explicit products elsewhere in the expression.
+      if (/hat(?:theta|r)/.test(a))
+        return a.replace(/hat(?:theta|r)(?:prime)?/g, placeholderFor);
       if (/^[A-Za-z]{2,}$/.test(l) && [...l].every((o) => r.has(o)))
         return [...l].map((o) => placeholderFor(o)).join("\\cdot ");
       return a;

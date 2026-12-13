@@ -295,6 +295,33 @@ test("MathQuill typed vector aliases stay contiguous in implicit products", asyn
   }
 });
 
+test("polar vector names survive MathQuill Greek shortcuts and plain input", async () => {
+  const prompt = '<p>Express your answer in terms of the following: omega for <span role="math" aria-label="ω"></span>, hattheta for <span role="math" aria-label="θ"></span>, hatthetaprime for <span role="math" aria-label="θ prime"></span>.</p>';
+  const { dom, window } = await createRuntime(problem("polar", prompt));
+  try {
+    const input = window.document.querySelector("#input_polar");
+    const controller = window.__psetterRuntime.controllers.get(input);
+    controller.activate();
+    for (const [expression, expected] of [
+      ["2*m*omega*v*hatthetaprime", "2*m*omega*v*hatthetaprime"],
+      ["2momegavhatthetaprime", "2*m*omega*v*hatthetaprime"],
+      ["hatr+hatrprime+hattheta+theta", "hatr+hatrprime+hattheta+theta"],
+      ["h*a*t*theta*prime", "h*a*t*theta*p*r*i*m*e"],
+    ]) {
+      controller.clearExpression();
+      controller.mathField.typedText(expression);
+      assert.equal(input.value, expected, controller.mathField.latex());
+      assert.equal(controller.lastResult.output, expected);
+    }
+    controller.clearExpression();
+    controller.mathField.write("2*m*omega*v*hatthetaprime+hatrprime");
+    assert.equal(input.value, "2*m*omega*v*hatthetaprime+hatrprime");
+  } finally {
+    window.__psetterRuntime?.dispose();
+    dom.window.close();
+  }
+});
+
 test("typed sqrt creates a radical and preserves implicit multiplication", async () => {
   const { dom, window } = await createRuntime(problem("typed_root", "<p>Enter an expression.</p>"));
   try {
